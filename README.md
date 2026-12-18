@@ -1,6 +1,6 @@
 # Retry
 
-[![HACS Badge](https://img.shields.io/badge/HACS-Default-31A9F4.svg?style=for-the-badge)](https://github.com/hacs/integration)
+[![Marketplace Badge](https://img.shields.io/badge/Marketplace-Default-31A9F4.svg?style=for-the-badge)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=amitfin&repository=retry&category=integration)
 
 [![GitHub Release](https://img.shields.io/github/release/amitfin/retry.svg?style=for-the-badge&color=blue)](https://github.com/amitfin/retry/releases)
 
@@ -227,7 +227,7 @@ Note that each entity is running individually when the inner action has a list o
 
 #### `ignore_target` parameter (optional)
 
-Many actions support a list of entities, either by providing an explicit list in the `entity_id` parameter or by [targeting areas and devices](https://www.home-assistant.io/docs/scripts/service-calls/#targeting-areas-and-devices). It's also possible to specify a [group](https://www.home-assistant.io/integrations/group) entity. By default, the target is resolved into entities, and there is a separate retry loop per entity to isolate failures. Group entities are expanded, recursively. Similar to Home Assistant, entities referenced indirectly (via an area, device, floor or label) are included only when they are loaded. For example, an entity whose integration failed to load is skipped. To retry such an entity, reference it explicitly by its `entity_id`.
+Many actions support a list of entities, either by providing an explicit list in the `entity_id` parameter or by [targeting areas and devices](https://www.home-assistant.io/docs/scripts/service-calls/#targeting-areas-and-devices). It's also possible to specify a [group](https://www.home-assistant.io/integrations/group) entity. By default, the target is resolved into entities, and there is a separate retry loop per entity to isolate failures. Group entities are expanded, recursively. Similar to Home Assistant, entities referenced indirectly (via an area, device, floor or label) are included only when they are loaded. For example, an entity whose integration failed to load is skipped. To retry such an entity, reference it explicitly by its `entity_id`. The target's `exclude` block (Home Assistant 2026.11 and later) removes its entities from the resolved ones, including from `entity_id: all` and from the members of group entities. As in Home Assistant, excluding an old-style group (`group.*`) excludes its members, while excluding a group entity of another domain (e.g. a light group) excludes only the group entity. A target with only an `exclude` block doesn't target anything.
 
 However, there are cases where the inner action should get the target parameters without modifications. When this parameter is set to true, the target isn't resolved, expanded or split into entities. The original target parameters are passed to the inner action as provided.
 
@@ -279,19 +279,11 @@ On success, `retry.action` (but not `retry.actions`) returns the inner action’
 
 ## Install
 
-HACS is the preferred and easier way to install the component, and can be done by using this My button:
+Install the integration from the **Marketplace** (**Settings** > **Marketplace**) by using this My button:
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=amitfin&repository=retry&category=integration)
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=amitfin&repository=retry&category=integration)
 
-Otherwise, download `retry.zip` from the [latest release](https://github.com/amitfin/retry/releases), extract and copy the content under `custom_components` directory.
-
-Home Assistant restart is required once the integration files are copied (either by HACS or manually).
-
-The Retry integration should also be added to the configuration in order to use the new custom actions. This can be done via the user interface, by using this My button:
-
-[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=retry)
-
-It's also possible to add the integration via `configuration.yaml` by adding the single line `retry:`.
+Instead of the setup flow, the integration can also be added via `configuration.yaml` by adding the single line `retry:`.
 
 ## Uninstall
 
@@ -299,9 +291,8 @@ It's also possible to add the integration via `configuration.yaml` by adding the
    - Open the integration page ([my-link](https://my.home-assistant.io/redirect/integration/?domain=retry)), click the 3‑dot menu (⋮), and select **Delete**.
    - Delete the line `retry:` if the integration was added to the `configuration.yaml`.
 
-2. **Remove the integration files:**
-   - If the integration was installed via **HACS**, follow the [official HACS removal instructions](https://www.hacs.xyz/docs/use/repositories/dashboard/#removing-a-repository).
-   - Otherwise, manually delete the integration’s folder `custom_components/retry`.
+2. **Uninstall the integration:**
+   - Open **Settings** > **Marketplace**, select the **Installed** tab, and uninstall it.
 
 📌 A **Home Assistant core restart** is required to fully apply the removal.
 

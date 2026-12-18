@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import datetime
+import datetime as dt
 import hashlib
 from asyncio import Event, Semaphore
 from contextlib import suppress
@@ -27,6 +27,7 @@ from homeassistant.const import (
     CONF_DEFAULT,
     CONF_ELSE,
     CONF_ENTITIES,
+    CONF_EXCLUDE,
     CONF_IF,
     CONF_NAME,
     CONF_PARALLEL,
@@ -62,14 +63,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers import script
+from homeassistant.helpers import target as target_helper
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    MockUser,
-    async_capture_events,
-    async_mock_service,
-)
 
 import custom_components.retry as retry_module
 from custom_components.retry.const import (
@@ -90,6 +86,12 @@ from custom_components.retry.const import (
     CONF_DISABLE_REPAIR,
     DOMAIN,
 )
+from tests.common import (
+    MockConfigEntry,
+    MockUser,
+    async_capture_events,
+    async_mock_service,
+)
 
 if TYPE_CHECKING:
     from freezegun.api import FrozenDateTimeFactory
@@ -97,7 +99,12 @@ if TYPE_CHECKING:
 
 TEST_SERVICE = "test_service"
 TEST_ON_ERROR_SERVICE = "test_on_error_service"
+TEST_LABEL_ID = "test_label"
 BASIC_SEQUENCE_DATA = [{CONF_ACTION: f"{DOMAIN}.{TEST_SERVICE}"}]
+requires_exclude = pytest.mark.skipif(
+    not hasattr(target_helper, "async_extract_excluded_entity_ids"),
+    reason="A target has an exclude block from HA 2026.11",
+)
 
 
 class RetryTestMockError(Exception):
@@ -129,9 +136,9 @@ async def async_setup(  # noqa: PLR0913, PLR0917
         },
     )
     await hass.async_block_till_done()
-    assert lr.async_get(hass).async_create("Test Label")
+    assert lr.async_get(hass).async_create("Test Label").label_id == TEST_LABEL_ID
     assert er.async_get(hass).async_update_entity(
-        "binary_sensor.test", labels={"Test Label"}
+        "binary_sensor.test", labels={TEST_LABEL_ID}
     )
     await hass.async_block_till_done()
 
@@ -450,7 +457,7 @@ async def test_label_target(hass: HomeAssistant, domain: str, match: bool) -> No
         ACTION_SERVICE,
         {CONF_ACTION: f"{domain}.{TEST_SERVICE}"},
         blocking=True,
-        target={ATTR_LABEL_ID: "Test Label"},
+        target={ATTR_LABEL_ID: TEST_LABEL_ID},
     )
     assert len(calls) == (1 if match else 0)
 
@@ -899,7 +906,7 @@ async def test_validation_in_automation(
     def async_service(service_call: ServiceCall) -> None:
         """Mock service call."""
         calls.append(service_call)
-        freezer.tick(datetime.timedelta(seconds=1))
+        freezer.tick(dt.timedelta(seconds=1))
 
     hass.services.async_register(
         DOMAIN,
@@ -1359,6 +1366,211 @@ async def test_all_entities(
         ) in caplog.text
 
 
+@requires_exclude
+@pytest.mark.parametrize(
+    ("target", "expected"),
+    [
+        (
+            {
+                ATTR_ENTITY_ID: ENTITY_MATCH_ALL,
+                CONF_EXCLUDE: {ATTR_ENTITY_ID: "binary_sensor.test2"},
+            },
+            ["binary_sensor.test"],
+        ),
+        (
+            {
+                ATTR_ENTITY_ID: ENTITY_MATCH_ALL,
+                CONF_EXCLUDE: {ATTR_LABEL_ID: TEST_LABEL_ID},
+            },
+            ["binary_sensor.test2"],
+        ),
+        (
+            {
+                ATTR_ENTITY_ID: ["binary_sensor.test", "binary_sensor.test2"],
+                CONF_EXCLUDE: {ATTR_ENTITY_ID: "binary_sensor.test2"},
+            },
+            ["binary_sensor.test"],
+        ),
+    ],
+    ids=["all-entity", "all-label", "entities"],
+)
+@pytest.mark.parametrize("plural", [False, True], ids=["action", "actions"])
+async def test_exclude(
+    hass: HomeAssistant,
+    target: dict[str, Any],
+    expected: list[str],
+    plural: bool,  # noqa: FBT001
+) -> None:
+    """Test the exclude block of a target."""
+    calls = await async_setup(hass, raises=False)
+    action = f"binary_sensor.{TEST_SERVICE}"
+    if plural:
+        await hass.services.async_call(
+            DOMAIN,
+            ACTIONS_SERVICE,
+            {CONF_SEQUENCE: [{CONF_ACTION: action, CONF_TARGET: target}]},
+            blocking=True,
+        )
+    else:
+        await hass.services.async_call(
+            DOMAIN,
+            ACTION_SERVICE,
+            {CONF_ACTION: action},
+            blocking=True,
+            target=target,
+        )
+    assert (
+        sorted(entity_id for call in calls for entity_id in call.data[ATTR_ENTITY_ID])
+        == expected
+    )
+
+
+@requires_exclude
+@pytest.mark.parametrize(
+    ("target", "expected"),
+    [
+        (
+            {ATTR_ENTITY_ID: "light.test", CONF_EXCLUDE: {ATTR_ENTITY_ID: "light.b"}},
+            {"light.a"},
+        ),
+        (
+            {
+                ATTR_ENTITY_ID: ["light.test", "light.c"],
+                CONF_EXCLUDE: {ATTR_ENTITY_ID: "light.test"},
+            },
+            {"light.c"},
+        ),
+        (
+            {
+                ATTR_ENTITY_ID: ["light.a", "light.c"],
+                CONF_EXCLUDE: {ATTR_ENTITY_ID: "light.test"},
+            },
+            {"light.a", "light.c"},
+        ),
+        (
+            {
+                ATTR_ENTITY_ID: ["light.a", "light.c"],
+                CONF_EXCLUDE: {ATTR_ENTITY_ID: "group.test"},
+            },
+            {"light.c"},
+        ),
+    ],
+    ids=["member", "group", "group-members", "old-style-group-members"],
+)
+async def test_exclude_group(
+    hass: HomeAssistant,
+    caplog: pytest.LogCaptureFixture,
+    target: dict[str, Any],
+    expected: set[str],
+) -> None:
+    """Test excluding a group member, or a group."""
+    # Like HA, excluding a group platform entity (light.test) excludes only the
+    # group entity, while excluding an old-style group (group.test) excludes its
+    # members.
+    await async_setup(hass, raises=False)
+    assert await async_setup_component(
+        hass, "group", {"group": {"test": {CONF_ENTITIES: ["light.a"]}}}
+    )
+    assert await async_setup_component(
+        hass,
+        "light",
+        {
+            "light": [
+                {
+                    CONF_NAME: "test",
+                    CONF_PLATFORM: "group",
+                    CONF_ENTITIES: ["light.a", "light.b"],
+                }
+            ]
+        },
+    )
+    await hass.async_block_till_done()
+    await async_call(hass, target=target)
+    for entity_id in ("light.a", "light.b", "light.c"):
+        assert (f"{entity_id} is not available" in caplog.text) == (
+            entity_id in expected
+        )
+
+
+@requires_exclude
+async def test_exclude_only(hass: HomeAssistant) -> None:
+    """Test a target with only an exclude block, which doesn't target anything."""
+    calls = await async_setup(hass, raises=False)
+    data = {
+        CONF_ACTION: f"binary_sensor.{TEST_SERVICE}",
+        CONF_EXCLUDE: {ATTR_ENTITY_ID: "binary_sensor.test"},
+    }
+    with pytest.raises(ServiceValidationError) as error:
+        await hass.services.async_call(
+            DOMAIN,
+            ACTION_SERVICE,
+            {**data, ATTR_EXPECTED_STATE: "on"},
+            blocking=True,
+        )
+    assert str(error.value) == "expected_state parameter requires an entity"
+    await hass.services.async_call(DOMAIN, ACTION_SERVICE, data, blocking=True)
+    assert len(calls) == 1
+    assert ATTR_ENTITY_ID not in calls[0].data
+
+
+@requires_exclude
+@pytest.mark.parametrize(
+    ("target", "expected"),
+    [
+        (
+            {
+                ATTR_ENTITY_ID: "binary_sensor.group",
+                CONF_EXCLUDE: {ATTR_LABEL_ID: TEST_LABEL_ID},
+            },
+            ["binary_sensor.test2"],
+        ),
+        (
+            {
+                ATTR_ENTITY_ID: ENTITY_MATCH_ALL,
+                CONF_EXCLUDE: {ATTR_ENTITY_ID: "group.test"},
+            },
+            ["binary_sensor.group", "binary_sensor.test2"],
+        ),
+    ],
+    ids=["label-excludes-member", "all-old-style-group"],
+)
+async def test_exclude_group_members(
+    hass: HomeAssistant,
+    target: dict[str, Any],
+    expected: list[str],
+) -> None:
+    """Test indirectly excluded group members, and an excluded group of all."""
+    assert await async_setup_component(
+        hass, "group", {"group": {"test": {CONF_ENTITIES: ["binary_sensor.test"]}}}
+    )
+    assert await async_setup_component(
+        hass,
+        "binary_sensor",
+        {
+            "binary_sensor": [
+                {
+                    CONF_NAME: "group",
+                    CONF_PLATFORM: "group",
+                    CONF_ENTITIES: ["binary_sensor.test", "binary_sensor.test2"],
+                }
+            ]
+        },
+    )
+    calls = await async_setup(hass, raises=False)
+    await hass.async_block_till_done()
+    await hass.services.async_call(
+        DOMAIN,
+        ACTION_SERVICE,
+        {CONF_ACTION: f"binary_sensor.{TEST_SERVICE}"},
+        blocking=True,
+        target=target,
+    )
+    assert (
+        sorted(entity_id for call in calls for entity_id in call.data[ATTR_ENTITY_ID])
+        == expected
+    )
+
+
 async def test_disable_repair(
     hass: HomeAssistant,
 ) -> None:
@@ -1424,7 +1636,10 @@ async def test_repair_resolved_by_user(
 
     flow_manager = repairs_flow_manager(hass)
     assert flow_manager
-    flow = await flow_manager.async_init(DOMAIN, data={"issue_id": issue_id})
+    # HA 2026.12+ reads the issue ID from the context, older versions from the data.
+    flow = await flow_manager.async_init(
+        DOMAIN, context={"issue_id": issue_id}, data={"issue_id": issue_id}
+    )
     assert flow.get("step_id") == "confirm"
     await flow_manager.async_configure(flow["flow_id"], {})
     assert not issue_registry.issues
