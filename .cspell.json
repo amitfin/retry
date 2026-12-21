@@ -18,6 +18,7 @@
     "devcontainer",
     "devcontainers",
     "docstrings",
+    "dotglob",
     "endraw",
     "esbenp",
     "freezegun",
@@ -48,6 +49,7 @@
     "redef",
     "respx",
     "ryanluker",
+    "shopt",
     "unsub",
     "venv"
   ]

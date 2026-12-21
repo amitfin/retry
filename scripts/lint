@@ -4,6 +4,8 @@ set -e
 
 cd "$(dirname "$0")/.."
 
+source .venv/bin/activate
+
 if [[ "${1:-}" == "--no-fix" ]]; then
   ruff format . --check
   ruff check .

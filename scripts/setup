@@ -4,10 +4,20 @@ set -e
 
 cd "$(dirname "$0")/.."
 
-python3 -m pip install --upgrade pip --root-user-action ignore
-python3 -m pip install uv --root-user-action ignore
+# Empty rather than delete: in the devcontainer this is a volume mount.
+shopt -s dotglob
+rm -rf .venv/*
+
+# Checked after emptying .venv, which may hold a uv that is now gone.
+if ! command -v uv > /dev/null; then
+    python3 -m pip install uv --root-user-action ignore
+fi
+
+uv venv --allow-existing --quiet .venv
 # Pre-releases on purpose: testing against Home Assistant betas reveals
 # compatibility issues before they are released.
-uv pip install --system --prerelease-package pytest-homeassistant=allow -r requirements.txt
+uv pip install --python .venv/bin/python --prerelease-package pytest-homeassistant=allow -r requirements.txt
 
-prek install
+# Write the hook as a file in .git/hooks (a volume in the devcontainer), not as
+# an entry in .git/config, which newer git supports but the container shares.
+.venv/bin/prek install --git-dir "$(git rev-parse --git-common-dir)" --hook-command "${PWD}/.venv/bin/prek"

@@ -27,13 +27,15 @@ README.md is the user-facing spec for every parameter. Keep it in sync with the 
 ## Commands
 
 ```bash
-scripts/setup            # install pytest-homeassistant + pytest-cov (pre-releases allowed), ruff, mypy, pyright, prek; install hooks
+scripts/setup            # rebuild .venv (uv, symlinked to its cache): pytest-homeassistant + pytest-cov (pre-releases allowed), ruff, mypy, pyright, prek; install hooks
 scripts/lint             # ruff format + ruff check --fix + mypy --strict custom_components/retry + pyright (everything)
 scripts/lint --no-fix    # what CI runs
 pytest                   # pytest.ini adds --cov ... --cov-fail-under=100 (100% line coverage is REQUIRED)
 pytest tests/test_init.py -k retry_id -o addopts=""   # quick targeted run without the coverage gate
 scripts/develop          # run a dev HA on :8123 with ./config
 ```
+
+`scripts/lint`, `scripts/develop` and the hooks use `.venv` on their own. Activate it (`source .venv/bin/activate`) before running `pytest` or other tools.
 
 The pre-commit hooks (`prek.toml`) run lint and the full pytest suite.
 

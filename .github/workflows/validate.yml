@@ -52,7 +52,7 @@ jobs:
         run: scripts/setup
 
       - name: Run
-        run: pytest
+        run: .venv/bin/pytest
 
   test-minimum:
     name: Tests (minimum Home Assistant version)

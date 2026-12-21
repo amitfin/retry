@@ -19,3 +19,6 @@ config/*
 
 # Config directory of the hass fixture (pytest-homeassistant), e.g. default blueprints
 tests/testing_config
+
+# Python virtual environment (host setup)
+.venv/
