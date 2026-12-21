@@ -1,4 +1,6 @@
+pytest-homeassistant[bluetooth]
 ruff
 mypy
 pyright[nodejs]
 prek
+pytest-cov
