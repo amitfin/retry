@@ -19,15 +19,11 @@ Here is a short demo of using `retry.actions` in the automation rule editor:
 
 https://github.com/user-attachments/assets/69b4db6b-80c6-4527-b088-e10b68e0f18c
 
-`retry.actions` wraps the action in its sequence with `retry.action`, which performs the original action with retry logic on failures. The detailed behavior and the list of optional parameters of `retry.action` are explained in the section below. All of its features and parameters are also supported by `retry.actions`, so using a YAML configuration provides no additional benefit. The recommended best practice is to include a single step with a single action inside each `retry.actions`, so its retry parameters can be controlled individually. Add as many `retry.actions` steps as needed, one for each action. A longer sequence, including conditions and nested steps, is also supported, but the same parameters then apply to every action in it, and therefore it's not recommended.
-
-Templates inside the sequence are rendered by the calling automation or script once, before `retry.actions` starts. Therefore, they can't use variables defined inside the sequence (e.g. by a `variables` step or `repeat.index`), and template conditions don't see the changes made by previous steps of the sequence.
+`retry.actions` wraps the action in its sequence with `retry.action`, which performs the original action with retry logic on failures. The detailed behavior and the list of optional parameters of `retry.action` are explained in the section below. All of its features and parameters are also supported by `retry.actions`, so using a YAML configuration provides no additional benefit. The recommended best practice is to include a single step with a single action inside each `retry.actions`, so its retry parameters can be controlled individually. Add as many `retry.actions` steps as needed, one for each action. A longer sequence, including conditions and nested steps, is also supported, but the same parameters then apply to every action in it, and therefore it's not recommended (see also [Sequence Limitations](#sequence-limitations)).
 
 Note: `retry.actions` and `retry.action` are not suitable for relative state changes. For example, `homeassistant.toggle` and `fan.increase_speed` are relative actions while `light.turn_on` is an absolute action. The reason is that a relative action might change the state and only then a failure occurs. Performing it again might have an unintentional result.
 
 Note: device actions and scene steps (e.g. `scene: scene.evening`) are performed without retries. Use the `scene.turn_on` action to activate a scene with retries.
-
-Note: the sequence runs as a separate script. Therefore, a `stop` action or a failed condition ends only the sequence, and the calling automation or script continues with its next step. A `stop` with `error: true` doesn't fail the caller.
 
 ## `retry.action`
 
@@ -276,6 +272,13 @@ When used inside automations or scripts, any propagated exception will halt exec
 On success, `retry.action` (but not `retry.actions`) returns the inner action’s [response data](https://www.home-assistant.io/docs/scripts/perform-actions/#use-templates-to-handle-response-data).
 
 **Note:** When an action is performed per entity, the responses of the entities are merged. Entity actions (e.g. `weather.get_forecasts`) return a response keyed by the entity ID, so the merged response is identical to the response of a single call (except that group entities are expanded, so the response has the entity IDs of the members). For other actions, keys of different entities might overwrite each other. In such a case, use the `ignore_target` option, which forces a single retry loop whose response will be used.
+
+### Sequence Limitations
+
+These limitations of `retry.actions` are mostly relevant when its sequence has more than a single action:
+
+- Templates are rendered by the calling automation or script once, before `retry.actions` starts. Therefore, they can't use variables defined inside the sequence (e.g. by a `variables` step or `repeat.index`), and template conditions don't see the changes made by previous steps of the sequence.
+- The sequence runs as a separate script. Therefore, a `stop` action or a failed condition ends only the sequence, and the calling automation or script continues with its next step. A `stop` with `error: true` doesn't fail the caller.
 
 ## Install
 
