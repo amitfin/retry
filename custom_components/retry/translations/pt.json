@@ -1,8 +1,137 @@
 {
+    "title": "Retry",
     "config": {
         "step": {
             "user": {
                 "description": "Deseja começar a configuração?"
+            }
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "data": {
+                    "disable_initial_check": "Desativar a verificação inicial",
+                    "disable_repair": "Desativar os pedidos de reparação"
+                }
+            }
+        }
+    },
+    "issues": {
+        "failure": {
+            "title": "Falha da ação",
+            "fix_flow": {
+                "step": {
+                    "confirm": {
+                        "description": "`{action}` falhou após {retries} tentativas. Consulte o registo para mais informações.\n\nPrima **Submeter** para marcar este problema como resolvido."
+                    }
+                }
+            }
+        }
+    },
+    "services": {
+        "action": {
+            "name": "Ação",
+            "description": "Repete uma ação em caso de falha.",
+            "fields": {
+                "action": {
+                    "name": "Ação",
+                    "description": "A ação a repetir em caso de falha."
+                },
+                "inner_data": {
+                    "name": "Dados internos",
+                    "description": "Parâmetros da ação interna. Necessários para evitar conflitos de nome com um parâmetro do retry (como \"action\")."
+                },
+                "retries": {
+                    "name": "Tentativas",
+                    "description": "Número máximo de tentativas (a predefinição é 7)."
+                },
+                "backoff": {
+                    "name": "Espera entre tentativas",
+                    "description": "Modelo especial com parênteses retos em vez de chavetas para o número de segundos a aguardar entre tentativas. A predefinição é '[[ 2 ** attempt ]]'."
+                },
+                "expected_state": {
+                    "name": "Estado esperado",
+                    "description": "O estado esperado das entidades após a ação."
+                },
+                "validation": {
+                    "name": "Validação",
+                    "description": "Modelo especial com parênteses retos em vez de chavetas para validar o sucesso."
+                },
+                "state_delay": {
+                    "name": "Atraso do estado",
+                    "description": "Tempo de atraso (segundos) antes da primeira verificação do estado esperado e da validação (a predefinição é 0)."
+                },
+                "state_grace": {
+                    "name": "Período de tolerância do estado",
+                    "description": "Período de tolerância (segundos) antes da verificação final do estado esperado e da validação (a predefinição é 0.2)."
+                },
+                "on_error": {
+                    "name": "Em caso de erro",
+                    "description": "Sequência de ações a executar se todas as tentativas falharem."
+                },
+                "ignore_target": {
+                    "name": "Ignorar o destino",
+                    "description": "Quando ativado, a ação não tenta resolver, expandir e isolar as entidades. Os parâmetros de destino originais são passados à ação interna tal como foram indicados. Necessário para ações que não atuam em cada entidade de destino (por exemplo, ações ao nível do dispositivo)."
+                },
+                "repair": {
+                    "name": "Criar pedido de reparação",
+                    "description": "Controla a criação de pedidos de reparação em caso de falha."
+                },
+                "retry_id": {
+                    "name": "ID do retry",
+                    "description": "Uma nova ação cancela uma ação anterior com o mesmo ID (a predefinição é o ID da entidade)."
+                }
+            }
+        },
+        "actions": {
+            "name": "Ações",
+            "description": "Executa uma sequência de ações, repetindo-as quando falham.",
+            "fields": {
+                "sequence": {
+                    "name": "Ações",
+                    "description": "Sequência de ações."
+                },
+                "retries": {
+                    "name": "Tentativas",
+                    "description": "Número máximo de tentativas (a predefinição é 7)."
+                },
+                "backoff": {
+                    "name": "Espera entre tentativas",
+                    "description": "Modelo especial com parênteses retos em vez de chavetas para o número de segundos a aguardar entre tentativas. A predefinição é '[[ 2 ** attempt ]]'."
+                },
+                "expected_state": {
+                    "name": "Estado esperado",
+                    "description": "O estado esperado das entidades após qualquer ação."
+                },
+                "validation": {
+                    "name": "Validação",
+                    "description": "Modelo especial com parênteses retos em vez de chavetas para validar o sucesso."
+                },
+                "state_delay": {
+                    "name": "Atraso do estado",
+                    "description": "Tempo de atraso (segundos) antes da primeira verificação do estado esperado e da validação (a predefinição é 0)."
+                },
+                "state_grace": {
+                    "name": "Período de tolerância do estado",
+                    "description": "Período de tolerância (segundos) antes da verificação final do estado esperado e da validação (a predefinição é 0.2)."
+                },
+                "on_error": {
+                    "name": "Em caso de erro",
+                    "description": "Sequência de ações a executar se todas as tentativas falharem."
+                },
+                "ignore_target": {
+                    "name": "Ignorar o destino",
+                    "description": "Quando ativado, a ação não tenta resolver, expandir e isolar as entidades. Os parâmetros de destino originais são passados à ação interna tal como foram indicados. Necessário para ações que não atuam em cada entidade de destino (por exemplo, ações ao nível do dispositivo)."
+                },
+                "repair": {
+                    "name": "Criar pedido de reparação",
+                    "description": "Controla a criação de pedidos de reparação em caso de falha."
+                },
+                "retry_id": {
+                    "name": "ID do retry",
+                    "description": "Uma nova ação cancela uma ação anterior com o mesmo ID (a predefinição é o ID da entidade)."
+                }
             }
         }
     }
